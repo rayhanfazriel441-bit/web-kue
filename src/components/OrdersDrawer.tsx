@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Copy, ReceiptText, X } from 'lucide-react';
+import { Check, Copy, LogIn, LogOut, ReceiptText, X } from 'lucide-react';
 import type { SavedOrder } from '../types/bakery';
 import {
   buildOrderSummaryText,
@@ -12,6 +13,11 @@ import {
 interface OrdersDrawerProps {
   isOpen: boolean;
   orders: SavedOrder[];
+  user: User | null;
+  authBusy: boolean;
+  onSignIn: () => void;
+  onSignOut: () => void;
+  onCancelOrder: (orderId: string) => void;
   onClose: () => void;
   onNotify: (message: string) => void;
 }
@@ -19,6 +25,11 @@ interface OrdersDrawerProps {
 export function OrdersDrawer({
   isOpen,
   orders,
+  user,
+  authBusy,
+  onSignIn,
+  onSignOut,
+  onCancelOrder,
   onClose,
   onNotify,
 }: OrdersDrawerProps) {
@@ -82,6 +93,46 @@ export function OrdersDrawer({
               </button>
             </div>
 
+            {/* Account sync bar */}
+            <div className="px-6 py-3.5 bg-[#F2F2F0] border-b border-[#E5E3DF] flex items-center justify-between gap-3 shrink-0">
+              {user ? (
+                <>
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium text-[#1A1715] truncate">
+                      {user.displayName || user.email}
+                    </p>
+                    <p className="text-[11px] text-[#5C5550] truncate">
+                      Tersinkron ke akun Anda
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={onSignOut}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1A1715] bg-white border border-[#E5E3DF] hover:bg-[#FAFAFA] rounded-md transition-colors cursor-pointer shrink-0 disabled:opacity-60"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Keluar</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-[#5C5550] leading-snug">
+                    Masuk dengan Google untuk menyimpan riwayat pesanan di semua perangkat.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={authBusy}
+                    onClick={onSignIn}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#4A2C2A] hover:bg-[#361F1E] rounded-md transition-colors cursor-pointer shrink-0 whitespace-nowrap disabled:opacity-60"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Masuk</span>
+                  </button>
+                </>
+              )}
+            </div>
+
             <div className="flex-1 overflow-y-auto px-6 py-5">
               {orders.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center text-center py-16">
@@ -110,7 +161,15 @@ export function OrdersDrawer({
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="flex items-center gap-2 text-xs text-[#5C5550]">
-                            <span className="font-medium text-[#2F4638]">{order.status}</span>
+                            <span
+                              className={`font-medium ${
+                                order.status === 'Dibatalkan'
+                                  ? 'text-[#8C2D2D]'
+                                  : 'text-[#2F4638]'
+                              }`}
+                            >
+                              {order.status}
+                            </span>
                             <span aria-hidden="true">·</span>
                             <span>{order.type === 'custom' ? 'Kue Custom' : 'Katalog'}</span>
                           </div>
@@ -162,14 +221,26 @@ export function OrdersDrawer({
                         </ul>
                       )}
 
-                      <div className="pt-2 border-t border-[#E5E3DF]/70 flex items-center justify-between text-xs">
-                        <span className="text-[#5C5550]">
+                      <div className="pt-2 border-t border-[#E5E3DF]/70 flex items-center justify-between text-xs gap-2">
+                        <span className="text-[#5C5550] truncate">
                           {order.deliveryDate} · {getPaymentLabel(order.paymentMethod)}
                         </span>
-                        <span className="text-sm font-semibold text-[#1A1715] tabular-nums">
+                        <span className="text-sm font-semibold text-[#1A1715] tabular-nums shrink-0">
                           {formatRupiah(order.total)}
                         </span>
                       </div>
+
+                      {order.status === 'Menunggu Konfirmasi' && (
+                        <div className="flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => onCancelOrder(order.id)}
+                            className="text-xs font-medium text-[#8C2D2D] hover:underline cursor-pointer"
+                          >
+                            Batalkan Pesanan
+                          </button>
+                        </div>
+                      )}
                     </motion.article>
                   ))}
                 </div>

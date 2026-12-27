@@ -47,9 +47,15 @@ export type PaymentMethod = 'bca' | 'qris' | 'cod';
 
 export interface SavedOrder {
   id: string;
+  ownerId?: string;
   createdAt: string;
   type: 'catalog' | 'custom';
-  status: 'Menunggu Konfirmasi' | 'Diproses di Dapur' | 'Siap Dikirim';
+  status:
+    | 'Menunggu Konfirmasi'
+    | 'Diproses di Dapur'
+    | 'Siap Dikirim'
+    | 'Selesai'
+    | 'Dibatalkan';
   customerName: string;
   customerPhone: string;
   deliveryMethod: DeliveryMethod;

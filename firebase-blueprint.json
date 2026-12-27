@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna Rumah Kue Nirmala tanpa eksposur publik.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID autentikasi pengguna."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Nama tampilan pelanggan."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email terverifikasi milik pengguna (PII privat)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["customer"],
+          "description": "Peran standar pelanggan yang dikunci."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat profil dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server pembaruan terakhir."
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Cart": {
+      "title": "Cart",
+      "description": "Keranjang belanja tersinkronisasi milik pelanggan.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pemilik keranjang."
+        },
+        "items": {
+          "type": "array",
+          "description": "Daftar item kue di keranjang (maksimal 30 item)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server pembaruan keranjang."
+        }
+      },
+      "required": ["ownerId", "items", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pesanan kue katalog maupun permintaan kue custom dengan proteksi PII.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID unik pesanan."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID pelanggan pembuat pesanan."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["catalog", "custom"],
+          "description": "Jenis pesanan."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Menunggu Konfirmasi",
+            "Diproses di Dapur",
+            "Siap Dikirim",
+            "Selesai",
+            "Dibatalkan"
+          ],
+          "description": "Status alur pesanan."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Nama penerima (PII)."
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 24,
+          "description": "Nomor WhatsApp penerima (PII)."
+        },
+        "deliveryMethod": {
+          "type": "string",
+          "enum": ["delivery", "pickup"],
+          "description": "Metode penerimaan pesanan."
+        },
+        "deliveryDate": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20,
+          "description": "Tanggal pengiriman atau pengambilan."
+        },
+        "deliverySlot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Rentang jam pengiriman."
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "Alamat lengkap jika memilih kurir instan (PII)."
+        },
+        "postalCode": {
+          "type": "string",
+          "maxLength": 12,
+          "description": "Kode pos alamat pengiriman."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["bca", "qris", "cod"],
+          "description": "Metode pembayaran."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Catatan opsional pesanan."
+        },
+        "items": {
+          "type": "array",
+          "description": "Daftar produk kue dalam pesanan (maksimal 30 baris)."
+        },
+        "customSummary": {
+          "type": "object",
+          "description": "Ringkasan opsi kue custom bila type bernilai custom."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Subtotal pesanan dalam rupiah."
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Biaya kirim dalam rupiah."
+        },
+        "total": {
+          "type": "number",
+          "description": "Total tagihan dalam rupiah."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server saat pesanan dibuat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp server pembaruan terakhir."
+        }
+      },
+      "required": [
+        "orderId",
+        "ownerId",
+        "type",
+        "status",
+        "customerName",
+        "customerPhone",
+        "deliveryMethod",
+        "deliveryDate",
+        "deliverySlot",
+        "paymentMethod",
+        "items",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Penanda akun administrator toko (hanya dikelola lewat console/server).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID admin."
+        }
+      },
+      "required": ["uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil privat pengguna; hanya pemilik atau admin yang dapat membaca/mengubah."
+    },
+    "/carts/{userId}": {
+      "schema": { "$ref": "#/entities/Cart" },
+      "description": "Keranjang belanja sinkron per pengguna."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Pesanan kue katalog dan permintaan kue custom dengan pembatasan pemilik dan admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Daftar admin tepercaya; penulisan dari client SDK selalu ditolak."
+    }
+  }
+}

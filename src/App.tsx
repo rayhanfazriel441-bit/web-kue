@@ -1,5 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
   AnimatePresence,
   MotionConfig,
   motion,
@@ -7,6 +13,15 @@ import {
   useTransform,
 } from 'framer-motion';
 import { ArrowRight, Check, Search, X } from 'lucide-react';
+import { auth, googleProvider } from './lib/firebase';
+import {
+  cancelOrderInFirestore,
+  createOrderInFirestore,
+  ensureUserProfile,
+  loadCartFromFirestore,
+  loadOrdersFromFirestore,
+  saveCartToFirestore,
+} from './lib/firestoreService';
 import { CartDrawer } from './components/CartDrawer';
 import { CustomCakeModal } from './components/CustomCakeModal';
 import { Header } from './components/Header';
@@ -68,8 +83,13 @@ export default function App() {
   const [ordersOpen, setOrdersOpen] = useState(false);
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
 
   const toastTimerRef = useRef<number | null>(null);
+  const cartSyncTimerRef = useRef<number | null>(null);
+  const hydratedCartUidRef = useRef<string | null>(null);
   const catalogRef = useRef<HTMLElement | null>(null);
   const heroRef = useRef<HTMLElement | null>(null);
   const footerRef = useRef<HTMLElement | null>(null);
@@ -106,9 +126,70 @@ export default function App() {
   }, [orders]);
 
   useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
+      setUser(currentUser);
+      setAuthReady(true);
+      if (!currentUser) {
+        hydratedCartUidRef.current = null;
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  useEffect(() => {
+    if (!authReady || !user) return;
+    let cancelled = false;
+    const uid = user.uid;
+
+    const hydrate = async () => {
+      try {
+        await ensureUserProfile(user);
+        const [remoteOrders, remoteCart] = await Promise.all([
+          loadOrdersFromFirestore(uid),
+          loadCartFromFirestore(uid),
+        ]);
+        if (cancelled) return;
+        setOrders(remoteOrders);
+        if (remoteCart && remoteCart.length > 0) {
+          setCart(remoteCart);
+        }
+        hydratedCartUidRef.current = uid;
+      } catch (err) {
+        console.error('Sync gagal:', err);
+      }
+    };
+
+    void hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, [authReady, user]);
+
+  useEffect(() => {
+    if (!authReady || !user || hydratedCartUidRef.current !== user.uid) return;
+    if (cartSyncTimerRef.current !== null) {
+      window.clearTimeout(cartSyncTimerRef.current);
+    }
+    cartSyncTimerRef.current = window.setTimeout(() => {
+      void saveCartToFirestore(user.uid, cart).catch(() => {
+        // Error already logged in structured handler
+      });
+    }, 1200);
+
+    return () => {
+      if (cartSyncTimerRef.current !== null) {
+        window.clearTimeout(cartSyncTimerRef.current);
+      }
+    };
+  }, [cart, authReady, user]);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
+      }
+      if (cartSyncTimerRef.current !== null) {
+        window.clearTimeout(cartSyncTimerRef.current);
       }
     };
   }, []);
@@ -215,12 +296,70 @@ export default function App() {
     setOrders((prev) => [order, ...prev]);
     setCart([]);
     showToast(`Pesanan #${order.id} berhasil dicatat.`);
+    if (user) {
+      void createOrderInFirestore(user.uid, order)
+        .then((saved) => {
+          setOrders((prev) =>
+            prev.map((item) => (item.id === order.id ? saved : item))
+          );
+        })
+        .catch(() => {
+          showToast('Pesanan tersimpan lokal; sinkronisasi akun gagal.');
+        });
+    }
   };
 
   const handleCustomOrderCreated = (order: SavedOrder) => {
     setOrders((prev) => [order, ...prev]);
     setOrdersOpen(true);
     showToast(`Permintaan kue custom #${order.id} tersimpan.`);
+    if (user) {
+      void createOrderInFirestore(user.uid, order)
+        .then((saved) => {
+          setOrders((prev) =>
+            prev.map((item) => (item.id === order.id ? saved : item))
+          );
+        })
+        .catch(() => {
+          showToast('Permintaan tersimpan lokal; sinkronisasi akun gagal.');
+        });
+    }
+  };
+
+  const handleCancelOrder = (orderId: string) => {
+    setOrders((prev) =>
+      prev.map((order) =>
+        order.id === orderId ? { ...order, status: 'Dibatalkan' } : order
+      )
+    );
+    showToast(`Pesanan #${orderId} dibatalkan.`);
+    if (user) {
+      void cancelOrderInFirestore(orderId).catch(() => {
+        showToast('Gagal memperbarui pembatalan di server.');
+      });
+    }
+  };
+
+  const handleSignIn = async () => {
+    setAuthBusy(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+      showToast('Berhasil masuk. Pesanan disinkronkan.');
+    } catch {
+      showToast('Gagal masuk dengan Google.');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setAuthBusy(true);
+    try {
+      await signOut(auth);
+      showToast('Berhasil keluar dari akun.');
+    } finally {
+      setAuthBusy(false);
+    }
   };
 
   const scrollToCategory = (category: CakeCategory) => {
@@ -707,6 +846,11 @@ export default function App() {
         <OrdersDrawer
           isOpen={ordersOpen}
           orders={orders}
+          user={user}
+          authBusy={authBusy}
+          onSignIn={() => void handleSignIn()}
+          onSignOut={() => void handleSignOut()}
+          onCancelOrder={handleCancelOrder}
           onClose={() => setOrdersOpen(false)}
           onNotify={showToast}
         />
