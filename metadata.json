@@ -1,0 +1,6 @@
+{
+  "name": "Rumah Kue Nirmala",
+  "description": "Toko kue artisan Jakarta yang memanggang segar setiap pagi dengan mentega asli dan bahan pilihan, melayani pesan antar dan kue custom.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
